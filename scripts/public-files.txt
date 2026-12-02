@@ -46,8 +46,8 @@ projects/chicago-donation-bin/js/app.js
 projects/chicago-donation-bin/js/locations.js
 projects/chicago-donation-bin/skyline-favicon.svg
 projects/chicago-donation-bin/styles.css
-projects/global-geography-game/assets/index-64AL9cwh.css
-projects/global-geography-game/assets/index-DKI0e5vp.js
+projects/global-geography-game/assets/index-hcgdDKWL.css
+projects/global-geography-game/assets/index-D5R2I3rH.js
 projects/global-geography-game/favicon.svg
 projects/global-geography-game/index.html
 projects/solar-estimator/assets/counties-albers-10m-DsA7LDJT.js
