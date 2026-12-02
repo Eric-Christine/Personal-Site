@@ -15,20 +15,32 @@
     );
   }
 
+  function getChartPadding(width) {
+    if (width < 440) {
+      return { left: 38, right: 12, top: 18, bottom: 28 };
+    }
+    return { left: 50, right: 18, top: 20, bottom: 34 };
+  }
+
   function bindScrubInteraction(canvas, minSpeed, maxSpeed, padLeft, padRight, onSpeedChange) {
     let dragging = false;
 
     function speedFromEvent(ev) {
       const rect = canvas.getBoundingClientRect();
-      const plotW = Math.max(1, rect.width - padLeft - padRight);
-      const x = Math.max(0, Math.min(plotW, ev.clientX - rect.left - padLeft));
+      const pad = getChartPadding(rect.width);
+      const effLeft = typeof padLeft === 'number' ? Math.min(padLeft, pad.left) : pad.left;
+      const effRight = typeof padRight === 'number' ? Math.min(padRight, pad.right) : pad.right;
+      const plotW = Math.max(1, rect.width - effLeft - effRight);
+      const x = Math.max(0, Math.min(plotW, ev.clientX - rect.left - effLeft));
       const raw = minSpeed + (x / plotW) * (maxSpeed - minSpeed);
       return Math.round(Math.max(0, Math.min(100, raw)));
     }
 
     canvas.addEventListener('pointerdown', (ev) => {
       dragging = true;
-      canvas.setPointerCapture(ev.pointerId);
+      if (ev.pointerType !== 'touch' && canvas.setPointerCapture) {
+        canvas.setPointerCapture(ev.pointerId);
+      }
       onSpeedChange(speedFromEvent(ev));
     });
 
@@ -51,6 +63,7 @@
       physicsOptions,
       palette,
       kind, // 'mpg' | 'power' | 'force'
+      legendEl,
     } = opts;
 
     const dpr = window.devicePixelRatio || 1;
@@ -69,7 +82,9 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const pad = { left: 50, right: 18, top: 20, bottom: 34 };
+    const compact = width < 440;
+    const useDomLegend = Boolean(legendEl && width < 480);
+    const pad = getChartPadding(width);
     const plotW = Math.max(10, width - pad.left - pad.right);
     const plotH = Math.max(10, height - pad.top - pad.bottom);
 
@@ -127,7 +142,7 @@
     const yToPx = (val) => pad.top + plotH - (val / yMax) * plotH;
 
     // Gridlines
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = compact ? '10px ui-sans-serif, system-ui, sans-serif' : '11px ui-sans-serif, system-ui, sans-serif';
     ctx.lineWidth = 1;
     const yTicks = 5;
     for (let i = 0; i <= yTicks; i++) {
@@ -142,11 +157,12 @@
       ctx.fillStyle = palette.muted;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(Math.round(val).toString(), pad.left - 8, y);
+      ctx.fillText(Math.round(val).toString(), pad.left - (compact ? 6 : 8), y);
     }
 
     const xTicks = kind === 'mpg' ? [15, 35, 55, 75, 100] : [0, 25, 50, 75, 100];
-    for (const mph of xTicks) {
+    for (let i = 0; i < xTicks.length; i++) {
+      const mph = xTicks[i];
       const x = xToPx(mph);
       ctx.strokeStyle = palette.grid;
       ctx.beginPath();
@@ -155,9 +171,10 @@
       ctx.stroke();
 
       ctx.fillStyle = palette.muted;
-      ctx.textAlign = 'center';
+      ctx.textAlign = i === xTicks.length - 1 && compact ? 'right' : 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(`${mph} mph`, x, pad.top + plotH + 8);
+      const label = compact ? (i === xTicks.length - 1 ? `${mph} mph` : String(mph)) : `${mph} mph`;
+      ctx.fillText(label, x, pad.top + plotH + 7);
     }
 
     if (kind === 'mpg') {
@@ -175,7 +192,7 @@
       ctx.fillStyle = palette.muted;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText('55 mph ref', refX + 4, pad.top + 4);
+      ctx.fillText(compact ? '55 mph' : '55 mph ref', refX + 4, pad.top + 4);
     }
 
     // Draw inactive curves first, then active vehicle bold with area fill (clipped inside plot box)
@@ -233,7 +250,8 @@
         ctx.fillStyle = palette.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'bottom';
-        ctx.fillText(`Peak ${peakPt.mpg.toFixed(1)} @ ${peakPt.speedMph}`, pkX, Math.max(pad.top + 12, pkY - 7));
+        const labelX = Math.max(pad.left + 44, Math.min(pad.left + plotW - 44, pkX));
+        ctx.fillText(`Peak ${peakPt.mpg.toFixed(1)} @ ${peakPt.speedMph}`, labelX, Math.max(pad.top + 12, pkY - 7));
       }
     }
 
@@ -276,42 +294,79 @@
     }
     ctx.restore();
 
-    const rowH = 14;
-    const boxW = 172;
-    const boxH = 20 + activeVals.length * rowH;
-    const boxX = kind === 'mpg' ? pad.left + plotW - boxW - 6 : pad.left + 8;
-    const boxY = pad.top + 6;
+    if (useDomLegend) {
+      // Compact cursor speed pill inside canvas + multi-column DOM legend below canvas
+      ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const pillText = `@ ${clampedMph} mph`;
+      const pillW = ctx.measureText(pillText).width + 12;
+      const pillH = 18;
+      const pillX = Math.max(pad.left + 4, Math.min(pad.left + plotW - pillW - 4, cursorX - pillW / 2));
+      const pillY = pad.top + 4;
+      ctx.fillStyle = palette.tooltipBg;
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+      else ctx.rect(pillX, pillY, pillW, pillH);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = palette.text;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2);
 
-    ctx.fillStyle = palette.tooltipBg;
-    ctx.strokeStyle = palette.border;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (ctx.roundRect) {
-      ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+      legendEl.hidden = false;
+      legendEl.innerHTML = activeVals
+        .map((item) => {
+          const unit = kind === 'mpg' ? (item.isElectric ? 'MPGe' : 'MPG') : kind === 'power' ? 'hp' : 'lbf';
+          const act = item.id === activeVehicleId ? ' data-active="true"' : '';
+          return `<div class="chart-legend-item"${act}>
+            <span class="vehicle-dot" style="background: ${item.color}"></span>
+            <span class="chart-legend-name">${item.name}</span>
+            <span class="chart-legend-val">${item.val.toFixed(1)} ${unit}</span>
+          </div>`;
+        })
+        .join('');
     } else {
-      ctx.rect(boxX, boxY, boxW, boxH);
+      if (legendEl) legendEl.hidden = true;
+      const rowH = 14;
+      const boxW = 172;
+      const boxH = 20 + activeVals.length * rowH;
+      const boxX = kind === 'mpg' ? pad.left + plotW - boxW - 6 : pad.left + 8;
+      const boxY = pad.top + 6;
+
+      ctx.fillStyle = palette.tooltipBg;
+      ctx.strokeStyle = palette.border;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+      } else {
+        ctx.rect(boxX, boxY, boxW, boxH);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = palette.text;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`@ ${clampedMph} mph`, boxX + 8, boxY + 4);
+
+      ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      activeVals.forEach((item, idx) => {
+        const rowY = boxY + 19 + idx * rowH;
+        const unit = kind === 'mpg' ? (item.isElectric ? 'MPGe' : 'MPG') : kind === 'power' ? 'hp' : 'lbf';
+        ctx.fillStyle = item.color;
+        ctx.fillRect(boxX + 8, rowY + 2, 7, 7);
+        ctx.fillStyle = item.id === activeVehicleId ? palette.text : palette.muted;
+        ctx.fillText(`${item.name}: ${item.val.toFixed(1)} ${unit}`, boxX + 19, rowY);
+      });
     }
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.font = 'bold 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = palette.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(`@ ${clampedMph} mph`, boxX + 8, boxY + 4);
-
-    ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    activeVals.forEach((item, idx) => {
-      const rowY = boxY + 19 + idx * rowH;
-      const unit = kind === 'mpg' ? (item.isElectric ? 'MPGe' : 'MPG') : kind === 'power' ? 'hp' : 'lbf';
-      ctx.fillStyle = item.color;
-      ctx.fillRect(boxX + 8, rowY + 2, 7, 7);
-      ctx.fillStyle = item.id === activeVehicleId ? palette.text : palette.muted;
-      ctx.fillText(`${item.name}: ${item.val.toFixed(1)} ${unit}`, boxX + 19, rowY);
-    });
   }
 
   const AeroCharts = {
+    getChartPadding,
     bindScrubInteraction,
     renderSpeedChart,
   };

@@ -58,8 +58,11 @@
   const dragChartSubtitle = document.getElementById('drag-chart-subtitle');
   const tunnelVehicleTitle = document.getElementById('tunnel-vehicle-title');
   const tunnelLegendDesc = document.getElementById('tunnel-legend-desc');
+  const comparisonTable = document.getElementById('comparison-table');
   const comparisonTbody = document.getElementById('comparison-tbody');
   const isolateNote = document.getElementById('isolate-note');
+  const mpgChartLegend = document.getElementById('mpg-chart-legend');
+  const dragChartLegend = document.getElementById('drag-chart-legend');
 
   const kpiMpg = document.getElementById('kpi-mpg');
   const kpiMpgSub = document.getElementById('kpi-mpg-sub');
@@ -226,6 +229,9 @@
 
   function updateComparisonTable(opts) {
     if (thLiveSpeed) thLiveSpeed.textContent = `Live @ ${state.speedMph} mph`;
+    if (comparisonTable) {
+      comparisonTable.style.setProperty('--col-9', `"Live @ ${state.speedMph} mph"`);
+    }
     const list = AeroPhysics.getFilteredVehicles(state.categoryFilter);
     const ids = list.includes(state.vehicleId) ? list : [state.vehicleId, ...list];
     const rows = ids
@@ -279,6 +285,7 @@
       physicsOptions: opts,
       palette,
       kind: 'mpg',
+      legendEl: mpgChartLegend,
     });
 
     AeroCharts.renderSpeedChart(dragChartCanvas, {
@@ -289,6 +296,7 @@
       physicsOptions: opts,
       palette,
       kind: state.dragChartMode,
+      legendEl: dragChartLegend,
     });
   }
 
@@ -521,7 +529,7 @@
 
         ctx.fillStyle = cfg.bodyColor;
         ctx.beginPath();
-        ctx.ellipse(toX(0.386), toY(0.264), Math.max(8, w * 0.017), Math.max(7, h * 0.019), 0.15, 0, Math.PI * 2);
+        ctx.ellipse(toX(0.386), toY(0.264), Math.max(4.5, w * 0.017), Math.max(4, h * 0.019), 0.15, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = palette.dark ? '#f8fafc' : '#0f172a';
         ctx.lineWidth = 1.4;
@@ -529,7 +537,7 @@
 
         ctx.fillStyle = '#0f172a';
         ctx.beginPath();
-        ctx.ellipse(toX(0.374), toY(0.263), Math.max(4, w * 0.007), Math.max(3, h * 0.008), 0.15, 0, Math.PI * 2);
+        ctx.ellipse(toX(0.374), toY(0.263), Math.max(2.5, w * 0.007), Math.max(2, h * 0.008), 0.15, 0, Math.PI * 2);
         ctx.fill();
       } else if (cfg.visualType === 'escooter') {
         // Scooter handlebar grip + upright commuter helmet & visor
@@ -542,14 +550,14 @@
 
         ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
-        ctx.ellipse(toX(0.392), toY(0.352), Math.max(7, w * 0.016), Math.max(7, h * 0.024), 0, 0, Math.PI * 2);
+        ctx.ellipse(toX(0.392), toY(0.352), Math.max(4.5, w * 0.016), Math.max(4.5, h * 0.024), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 1.4;
         ctx.stroke();
 
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(toX(0.374), toY(0.358), Math.max(5, w * 0.009), Math.max(4, h * 0.011));
+        ctx.fillRect(toX(0.374), toY(0.358), Math.max(3, w * 0.009), Math.max(2.5, h * 0.011));
       }
       ctx.restore();
     }
@@ -717,20 +725,91 @@
     // 7. Vehicle profile & spinning wheels
     drawVehicle(ctx, width, height, cfg, palette);
 
-    // 8. Anchored Aero Callout Badges
+    // 8. Corner Field Legend Pill (rendered first so callouts avoid it)
+    const narrow = width < 540;
+    const legendLabels = narrow
+      ? {
+          velocity: 'Velocity: Dark \u2192 Cyan',
+          pressure: 'Cp: Blue \u2194 Red',
+          vorticity: 'Vorticity: CCW \u2194 CW',
+          smoke: 'Smoke: 14 Ribbons',
+        }
+      : {
+          velocity: 'Velocity: Dark Low \u2192 Cyan Fast',
+          pressure: 'Cp: Blue Suction \u2194 Red Stagnation',
+          vorticity: 'Vorticity: Cyan CCW \u2194 Amber CW',
+          smoke: 'Smoke Rake: 14 Laminar/Wake Ribbons',
+        };
+    const legText = legendLabels[state.fieldMode] || legendLabels.velocity;
+    const legH = narrow ? 18 : 22;
+    const legPad = narrow ? 6 : 10;
+    ctx.save();
+    ctx.font = narrow
+      ? '9.5px ui-sans-serif, system-ui, sans-serif'
+      : '11px ui-sans-serif, system-ui, sans-serif';
+    const lw = Math.min(width - legPad * 2, ctx.measureText(legText).width + (narrow ? 12 : 16));
+    const legBox = { x: width - lw - legPad, y: legPad, w: lw, h: legH };
+    ctx.fillStyle = palette.tooltipBg;
+    ctx.strokeStyle = palette.border;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(legBox.x, legBox.y, legBox.w, legBox.h, 6);
+    else ctx.rect(legBox.x, legBox.y, legBox.w, legBox.h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = palette.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(legText, legBox.x + legBox.w / 2, legBox.y + legBox.h / 2, legBox.w - 8);
+    ctx.restore();
+
+    // 9. Anchored Aero Callout Badges with narrow-screen collision avoidance
     if (state.showCallouts) {
+      const boxH = narrow ? 18 : 22;
+      const minY = narrow ? 6 : 10;
+      const maxY = height - roadH - boxH - 4;
+      const placedBoxes = [{
+        x: legBox.x - 4,
+        y: legBox.y - 4,
+        w: legBox.w + 8,
+        h: legBox.h + 8,
+      }];
+      const overlaps = (a, b) =>
+        a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
       ctx.save();
-      ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+      ctx.font = narrow
+        ? '600 9.5px ui-sans-serif, system-ui, sans-serif'
+        : '600 11px ui-sans-serif, system-ui, sans-serif';
       for (const pin of cfg.callouts) {
         const text = cfg.tonneauActive && pin.coveredLabel ? pin.coveredLabel : pin.label;
         const px = toX(pin.x);
         const py = toY(pin.y);
         const ax = toX(pin.anchorX);
         const ay = toY(pin.anchorY);
-        const textW = ctx.measureText(text).width + 14;
-        const boxH = 22;
-        const bx = Math.max(14, Math.min(width - textW - 8, ax - textW / 2));
-        const by = Math.max(10, Math.min(height - 36, ay - boxH / 2));
+        const textW = Math.min(width - 20, ctx.measureText(text).width + (narrow ? 10 : 14));
+        const bx = Math.max(10, Math.min(width - textW - 8, ax - textW / 2));
+        let by = Math.max(minY, Math.min(maxY, ay - boxH / 2));
+
+        let candidate = { x: bx, y: by, w: textW, h: boxH };
+        if (placedBoxes.some((b) => overlaps(candidate, b))) {
+          const offsets = [-(boxH + 4), boxH + 4, -(boxH * 2 + 8), boxH * 2 + 8];
+          let resolved = null;
+          for (const dy of offsets) {
+            const shiftedY = Math.max(minY, Math.min(maxY, by + dy));
+            const testBox = { x: bx, y: shiftedY, w: textW, h: boxH };
+            if (!placedBoxes.some((b) => overlaps(testBox, b))) {
+              resolved = testBox;
+              break;
+            }
+          }
+          if (resolved) {
+            candidate = resolved;
+            by = resolved.y;
+          } else if (width < 420) {
+            continue;
+          }
+        }
+        placedBoxes.push(candidate);
 
         ctx.strokeStyle = palette.dark ? 'rgba(226, 232, 240, 0.55)' : 'rgba(15, 23, 42, 0.45)';
         ctx.lineWidth = 1;
@@ -741,7 +820,7 @@
 
         ctx.fillStyle = pin.tone === 'good' ? '#10b981' : pin.tone === 'warn' ? '#f59e0b' : '#38bdf8';
         ctx.beginPath();
-        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+        ctx.arc(px, py, narrow ? 3 : 3.5, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = palette.tooltipBg;
@@ -755,34 +834,10 @@
         ctx.fillStyle = palette.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, bx + textW / 2, by + boxH / 2);
+        ctx.fillText(text, bx + textW / 2, by + boxH / 2, textW - 6);
       }
       ctx.restore();
     }
-
-    // 9. Corner Field Legend Pill
-    const legendLabels = {
-      velocity: 'Velocity: Dark Low \u2192 Cyan Fast',
-      pressure: 'Cp: Blue Suction \u2194 Red Stagnation',
-      vorticity: 'Vorticity: Cyan CCW \u2194 Amber CW',
-      smoke: 'Smoke Rake: 14 Laminar/Wake Ribbons',
-    };
-    const legText = legendLabels[state.fieldMode] || legendLabels.velocity;
-    ctx.save();
-    ctx.font = '11px ui-sans-serif, system-ui, sans-serif';
-    const lw = ctx.measureText(legText).width + 16;
-    ctx.fillStyle = palette.tooltipBg;
-    ctx.strokeStyle = palette.border;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(width - lw - 10, 10, lw, 22, 6);
-    else ctx.rect(width - lw - 10, 10, lw, 22);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = palette.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(legText, width - lw - 2, 21);
-    ctx.restore();
   }
 
   function setSpeed(mph) {
@@ -906,6 +961,10 @@
     if (!AeroPhysics.VEHICLES[id]) return;
     state.vehicleId = id;
     renderVehicleCards();
+    const cardWrap = vehicleOptionsEl.querySelector(`[data-vehicle-item="${id}"]`);
+    if (cardWrap && typeof cardWrap.scrollIntoView === 'function') {
+      cardWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
     updateObstacles();
     updateTelemetry();
   }

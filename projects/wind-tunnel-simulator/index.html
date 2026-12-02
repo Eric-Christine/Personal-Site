@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <title>Automotive Wind Tunnel &amp; MPG Efficiency Simulator</title>
   <link rel="stylesheet" href="styles.css" />
@@ -172,6 +172,7 @@
         <div class="chart-canvas-wrap">
           <canvas id="mpg-chart" aria-label="MPG versus speed line chart across vehicle shapes"></canvas>
         </div>
+        <div class="chart-legend" id="mpg-chart-legend" hidden></div>
       </article>
 
       <article class="panel chart-card">
@@ -188,13 +189,14 @@
         <div class="chart-canvas-wrap">
           <canvas id="drag-chart" aria-label="Aerodynamic drag power or force versus speed chart"></canvas>
         </div>
+        <div class="chart-legend" id="drag-chart-legend" hidden></div>
       </article>
     </section>
 
     <section class="panel" aria-label="Speed Comparison Table">
-      <div class="table-wrap">
-        <table class="comparison-table">
-          <caption>Vehicle Aerodynamic &amp; Fuel Economy Comparison (Click any vehicle to test in tunnel)</caption>
+      <div tabindex="0" role="region" aria-labelledby="comparison-table-caption" class="table-wrap">
+        <table class="comparison-table" id="comparison-table">
+          <caption id="comparison-table-caption">Vehicle Aerodynamic &amp; Fuel Economy Comparison (Click any vehicle to test in tunnel)</caption>
           <thead>
             <tr>
               <th scope="col">Vehicle</th>
