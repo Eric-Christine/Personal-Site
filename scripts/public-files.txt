@@ -50,6 +50,10 @@ projects/global-geography-game/assets/index-CezIO0Gl.css
 projects/global-geography-game/assets/index-Bsk__Hrz.js
 projects/global-geography-game/favicon.svg
 projects/global-geography-game/index.html
+projects/global-rate-pulse/assets/index-B25ig2Wu.css
+projects/global-rate-pulse/assets/index-DwuWwACM.js
+projects/global-rate-pulse/favicon.svg
+projects/global-rate-pulse/index.html
 projects/solar-estimator/assets/counties-albers-10m-DsA7LDJT.js
 projects/solar-estimator/assets/countySolar-4tc7dn2G.js
 projects/solar-estimator/assets/index-C_8wF3tH.js
