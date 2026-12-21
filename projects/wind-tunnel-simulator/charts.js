@@ -330,9 +330,23 @@
     } else {
       if (legendEl) legendEl.hidden = true;
       const rowH = 14;
-      const boxW = 172;
-      const boxH = 20 + activeVals.length * rowH;
-      const boxX = kind === 'mpg' ? pad.left + plotW - boxW - 6 : pad.left + 8;
+      const headerText = `@ ${clampedMph} mph`;
+      ctx.font = 'bold 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      let maxTextW = ctx.measureText(headerText).width;
+
+      ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const rows = activeVals.map((item) => {
+        const unit = kind === 'mpg' ? (item.isElectric ? 'MPGe' : 'MPG') : kind === 'power' ? 'hp' : 'lbf';
+        const line = `${item.name}: ${item.val.toFixed(1)} ${unit}`;
+        const w = ctx.measureText(line).width;
+        if (w > maxTextW) maxTextW = w;
+        return { item, line };
+      });
+
+      const boxW = Math.min(plotW - 12, Math.max(156, Math.ceil(maxTextW) + 28));
+      const boxH = 22 + rows.length * rowH;
+      const desiredBoxX = kind === 'mpg' ? pad.left + plotW - boxW - 6 : pad.left + 8;
+      const boxX = Math.max(pad.left + 6, Math.min(pad.left + plotW - boxW - 6, desiredBoxX));
       const boxY = pad.top + 6;
 
       ctx.fillStyle = palette.tooltipBg;
@@ -351,16 +365,15 @@
       ctx.fillStyle = palette.text;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText(`@ ${clampedMph} mph`, boxX + 8, boxY + 4);
+      ctx.fillText(headerText, boxX + 8, boxY + 5, Math.max(20, boxW - 16));
 
       ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      activeVals.forEach((item, idx) => {
-        const rowY = boxY + 19 + idx * rowH;
-        const unit = kind === 'mpg' ? (item.isElectric ? 'MPGe' : 'MPG') : kind === 'power' ? 'hp' : 'lbf';
+      rows.forEach(({ item, line }, idx) => {
+        const rowY = boxY + 20 + idx * rowH;
         ctx.fillStyle = item.color;
         ctx.fillRect(boxX + 8, rowY + 2, 7, 7);
         ctx.fillStyle = item.id === activeVehicleId ? palette.text : palette.muted;
-        ctx.fillText(`${item.name}: ${item.val.toFixed(1)} ${unit}`, boxX + 19, rowY);
+        ctx.fillText(line, boxX + 19, rowY, Math.max(20, boxW - 26));
       });
     }
   }

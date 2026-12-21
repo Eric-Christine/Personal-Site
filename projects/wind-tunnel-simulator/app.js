@@ -149,16 +149,25 @@
     if (!vehicleOptionsEl.hasChildNodes()) {
       vehicleOptionsEl.innerHTML = AeroPhysics.VEHICLE_ORDER.map((id) => {
         const v = AeroPhysics.VEHICLES[id];
+        const cdStr = v.cd.toFixed(Math.round(v.cd * 1000) % 10 ? 3 : 2);
         const badge = v.isTop10
           ? `<span class="vehicle-badge">${v.salesRank}</span>`
           : (v.isElectric ? `<span class="vehicle-badge">EV</span>` : '');
         return `<div class="vehicle-item" data-vehicle-item="${id}">
           <input class="visually-hidden" type="radio" name="vehicle" id="veh-${id}" value="${id}" ${id === state.vehicleId ? 'checked' : ''} />
           <label class="vehicle-card" for="veh-${id}">
-            ${buildVehicleSvg(v.svgKey)}
-            <span class="vehicle-meta">
-              <span class="vehicle-name"><span class="vehicle-dot" style="background: ${v.bodyColor}"></span><span>${v.name}</span>${badge}</span>
-              <span class="vehicle-specs">Cd ${v.cd.toFixed(v.cd % 0.01 ? 3 : 2)} &bull; ${v.area.toFixed(2)} m&sup2; &bull; CdA ${(v.cd * v.area).toFixed(2)}</span>
+            <span class="vehicle-card-top">
+              ${buildVehicleSvg(v.svgKey)}
+              ${badge}
+            </span>
+            <span class="vehicle-name">
+              <span class="vehicle-dot" style="background: ${v.bodyColor}"></span>
+              <span class="vehicle-title">${v.name}</span>
+            </span>
+            <span class="vehicle-specs">
+              <span class="spec-chip">Cd ${cdStr}</span>
+              <span class="spec-chip">${v.area.toFixed(2)} m&sup2;</span>
+              <span class="spec-chip">CdA ${(v.cd * v.area).toFixed(2)}</span>
             </span>
           </label>
         </div>`;
@@ -766,7 +775,7 @@
     if (state.showCallouts) {
       const boxH = narrow ? 18 : 22;
       const minY = narrow ? 6 : 10;
-      const maxY = height - roadH - boxH - 4;
+      const maxY = Math.max(minY, height - roadH - boxH - 4);
       const placedBoxes = [{
         x: legBox.x - 4,
         y: legBox.y - 4,
@@ -780,13 +789,14 @@
       ctx.font = narrow
         ? '600 9.5px ui-sans-serif, system-ui, sans-serif'
         : '600 11px ui-sans-serif, system-ui, sans-serif';
+      const padX = narrow ? 14 : 18;
       for (const pin of cfg.callouts) {
         const text = cfg.tonneauActive && pin.coveredLabel ? pin.coveredLabel : pin.label;
         const px = toX(pin.x);
         const py = toY(pin.y);
         const ax = toX(pin.anchorX);
         const ay = toY(pin.anchorY);
-        const textW = Math.min(width - 20, ctx.measureText(text).width + (narrow ? 10 : 14));
+        const textW = Math.min(width - 20, ctx.measureText(text).width + padX);
         const bx = Math.max(10, Math.min(width - textW - 8, ax - textW / 2));
         let by = Math.max(minY, Math.min(maxY, ay - boxH / 2));
 
@@ -834,7 +844,7 @@
         ctx.fillStyle = palette.text;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, bx + textW / 2, by + boxH / 2, textW - 6);
+        ctx.fillText(text, bx + textW / 2, by + boxH / 2, Math.max(20, textW - 10));
       }
       ctx.restore();
     }
