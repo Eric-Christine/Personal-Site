@@ -438,6 +438,15 @@ h4 {
   box-shadow: 5px 6px #3f6bb7;
 }
 
+.card.card-sky {
+  background: linear-gradient(160deg, #d0edff, #84c5ef);
+  box-shadow: 10px 15px #2e608c;
+}
+
+.card.card-sky:active {
+  box-shadow: 5px 6px #2e608c;
+}
+
 .card2:active {
   transform: translateY(4px) translateX(3px);
   box-shadow: 5px 6px #2b6a64;
