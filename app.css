@@ -336,6 +336,15 @@ a:hover {
 
 }
 
+/* Every project card gets the same width, whatever its color class or text length */
+.portfolio > article {
+  box-sizing: border-box;
+  flex: 0 1 340px;
+  width: 340px;
+  min-width: 0;
+  max-width: 340px;
+}
+
 .card_title {
   font-family: 'Electrolize', sans-serif;
   text-align: center;
